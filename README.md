@@ -5,269 +5,138 @@
 ![Protocol: 1.12.1 (5875)](https://img.shields.io/badge/protocol-1.12.1%20(5875)-lightgrey.svg)
 
 Vale is a game client and world editor for the 1.12.1 (build 5875) protocol,
-written from scratch in Rust. It connects to a vmangos server, which does all
-gameplay simulation. Vale implements the client half: the network protocol,
-parsers for the game's data files, a renderer, and a runtime for the game's own
-interface code.
+written from scratch in Rust. It connects to a [vmangos](https://github.com/vmangos/core)
+server, which does all gameplay simulation.
 
-The repository contains source code only. It contains no game data. To run
-Vale you need your own copy of the 1.12.1 client data. See [Legal](#legal).
-
-## Contents
-
-- [Programs](#programs)
-- [Client](#client)
-- [Vale IDE](#vale-ide)
-- [Command-line tool](#command-line-tool)
-- [Status](#status)
-- [Getting started](#getting-started)
-- [Repository layout](#repository-layout)
-- [Legal](#legal)
-- [Licence](#licence)
-
-## Programs
-
-The workspace builds three programs.
+The repository contains source code only. To run Vale you need your own copy
+of the 1.12.1 client data. See [Legal](#legal).
 
 | Program | What it is |
 |---|---|
-| `vale-client` | The game client: a Bevy renderer with the game's interface running in embedded Lua. |
-| `vale-ide` | Vale IDE, the world editor: the client's renderer with a free camera, editing tools and panels, and a playtest mode. |
-| `vale` | A command-line tool that inspects the game data and talks to a server without opening a window. |
+| `vale-client` | The game client. A Bevy renderer for the world, units and spell effects, with the game's own interface XML and Lua running in embedded Lua 5.1, addons included. |
+| `vale-ide` | Vale IDE, the world editor. The client's renderer with a free camera and tools for terrain, textures, water, models and buildings, maps, DBC tables, imported assets and the server's world database. It playtests in place and publishes patches for the client and the server. Several editors can share one project over a local network. [EDITOR.md](EDITOR.md) is its manual. |
+| `vale` | A command-line tool that inspects the game data and talks to a server without opening a window. Run it with an unknown subcommand to list the subcommands. |
 
-## Client
+Vale is under active development. About 280 of the 441 inbound opcodes are
+handled; the auction house, battlegrounds, the meeting stone, GM tickets,
+cinematics and macros are not implemented yet.
 
-### Network
-
-- SRP6 logon and the encrypted world session.
-- One packet dispatch into an object manager.
-- Movement packets shaped to pass the server's movement validation.
-- Other units dead-reckoned the way the server extrapolates them.
-
-### World and camera
-
-- Terrain streamed around the character, with texture layers and baked
-  shadows.
-- Lighting, fog, sky, clouds, stars, sun and moons, per map and per hour, and
-  the skybox models some zones draw instead of the sky.
-- Water outside and inside buildings, with an underwater view.
-- Placed models and buildings with interior lighting, and collision for all of
-  them.
-- Ground foliage, particles, ribbons and weather.
-- Transports: elevators, boats and zeppelins.
-- The ghost's light, environment and screen effect after death.
-- Multisample anti-aliasing, on by default.
-- The game's orbit camera, which zooms in to a first-person view.
-
-### Units
-
-- Skinned, animated models for every creature and player the server describes.
-- Player skins composed at run time from appearance and equipment.
-- Weapons attached according to sheath state, and mounts drawn under their
-  riders.
-- Weapon glows and enchantment effects on held items.
-- Spell visuals: the cast, the missile, the impact, decals and particles.
-
-### Gameplay
-
-- Combat: targeting, melee, spell casting with the client's local refusals and
-  cooldowns, and duels.
-- Items: bags, the bank, vendors, trainers, loot and group loot rolls, mail and
-  trade.
-- Groups: party and raid, raid target icons, random rolls and quest sharing.
-- Guilds: the roster, ranks, charters and the tabard designer.
-- Quests, flight paths, pets and the stable, death and resurrection, and
-  instance portals.
-- The minimap with the world state lines above it, and the world map with
-  Alliance, Horde and contested zones.
-- Inspecting other players, and tutorials.
-
-### Interface
-
-The client does not reimplement the game's interface. It loads the interface's
-own XML and Lua from the client data, solves the frame layout, and runs the Lua
-in an embedded Lua 5.1 with the client's API registered as native functions.
-
-- Chat, action bars, unit frames, tooltips, the character sheet, the spellbook
-  and the login and character screens are the game's own files.
-- Key bindings come from the game's binding files.
-- Third-party addons in `Interface/AddOns/` load with their saved variables.
-
-### Sound
-
-Zone music and ambience, footsteps chosen by ground material, combat and spell
-sounds, and interface sounds.
-
-### Settings
-
-Vale has no configuration file of its own. It reads and writes the files the
-reference client uses, in the same places and formats. A build placed in an
-existing 1.12.1 install folder therefore runs from the settings already there.
-
-### Diagnostics
-
-F4 opens a debug window with:
-
-- frame timing, draw calls and scene counts
-- network traffic by opcode, and a packet capture with a hex view
-- switches for the world layers
-- a console tab with the log and a Lua command line
-
-The window compiles out with `--no-default-features`.
-
-## Vale IDE
-
-Vale IDE builds the same app as the client and adds editing on top of it, so
-the world it shows is drawn by the client's renderer. It edits the client's map
-files and DBC tables and the server's world database, and publishes the result
-as a patch for the client and the server.
-
-[EDITOR.md](EDITOR.md) is the editor's manual. Each area below links to its
-section.
-
-| Area | What it edits |
-|---|---|
-| [Terrain](EDITOR.md#terrain-tools) | Height brushes (raise, lower, flatten, smooth, noise), flattening onto a sloped plane, vertex selections that can be levelled, smoothed and tilted, and locked vertices that no height operation moves. Ramps between two points, and roads along a curve that grade the ground and paint a surface and a verge texture. |
-| [Ground](EDITOR.md#textures) | Texture painting with blend maps, vertex colour, holes, area ids per chunk, and flat or sloped water. |
-| [Chunks](EDITOR.md#chunks) | Whole chunks selected, copied, pasted, turned, mirrored and stitched to the ground around them. |
-| [Models and buildings](EDITOR.md#models-and-buildings) | Placing, moving, rotating, scaling and removing models and buildings, with group selection, randomised and cluster placement, locked placements, and moves across tile borders. An [asset drawer](EDITOR.md#asset-drawer) under the viewport lists the models and tilesets by folder, with pictures, search and favourites. A [building editor](EDITOR.md#building-editor) edits a WMO's areas, doodads, doodad sets and lights. |
-| [Maps](EDITOR.md#maps) | A map window for selecting, creating, copying and pasting tiles, rebaking shadows, redrawing minimaps, and exporting and importing heights and blends as images. New maps, and a properties dialog for a map's DBC row, its server row, and whether it is terrain or a single WMO. A world map editor, a top-down map view, and a find-and-replace of texture and model paths over every tile. |
-| [World data](EDITOR.md#other-world-tools) | Lights with their sky, fog and skybox parameters, flight paths, transports and the flight map, area triggers with their server actions, and graveyards with the zones they serve, each picked and dragged in the world. |
-| [DBC tables](EDITOR.md#client-tables) | Every data table the client ships, with workspaces for spells and their visuals, skills, item sets, display info, sounds, factions and zones. Spell visuals are previewed where they are edited and where they are chosen, and an attachment lab positions effect models on a character. |
-| [Assets](EDITOR.md#assets) | PNG images imported as BLP textures, glTF models as M2 models, and sounds. The project's files are listed beside the game's own, which can be browsed and exported. |
-| [Server content](EDITOR.md#server-content) | The server's world database: creature and game object spawns and templates, formations, equipment and addons, game events and pools, items, quests, loot, vendors and trainers, creature AI events, spell lists and scripts, gossip, conditions, and waypoint paths. Model pickers show every display id as a picture. |
-| [Server tiles](EDITOR.md#server-panel) | The server's navmesh drawn over the ground, and regeneration of the server's map, vmap and mmap tiles for changed terrain. |
-| [Projects](EDITOR.md#projects) | Undo, and a log of every edit with its author and time. Changelists group a person's edits with a description, and any changelist can be reverted. Apply writes rows to the world database and reloads them where the server supports it. [Publish](EDITOR.md#publishing) writes a patch folder: a client archive, the server's data tables, an SQL migration, map tiles and a manifest. |
-| [Shared sessions](EDITOR.md#shared-sessions) | Several editors on one local network work on one project at once. Each edit reaches the other editors as it is made, and each editor undoes only its own edits. Tiles, tables and rows can be checked out. A joined editor can work offline and send its edits on reconnecting. The connection is encrypted. `vale-ide --depot` hosts a session with no window. |
-| [Playtest](EDITOR.md#playtesting) | Ctrl+P logs in with the client's own login from inside the editor, at the server's time of day, and returns to editing afterwards. |
-| [Input](EDITOR.md#brushes) | Right-click menus of the current tool's operations, brush presets, a drawing tablet's pen pressure scaling brush strength and radius, and a free flight camera. Any workspace can be moved into a [window of its own](EDITOR.md#pop-out-windows). |
-
-## Command-line tool
-
-`vale` has about seventy subcommands. Each one reads part of the game data or
-the server and checks it: map and tile structure, models, buildings,
-collision, lighting, sound tables, spells, the interface's load graph and API
-coverage, server spawns and templates, and a live session at a prompt. All
-subcommands that read game data are read-only. Run `vale` with an unknown
-subcommand to print the full list.
-
-## Status
-
-Vale is under active development and does not yet cover the whole protocol.
-About 280 of the 441 inbound opcodes are handled. These are not implemented
-yet:
-
-- the auction house
-- battlegrounds
-- the meeting stone and instance saves
-- GM tickets
-- cinematics
-- macros
-- parts of the interface API
-
-`vale framexml` prints the current count of interface functions implemented
-and stubbed.
-
-## Getting started
+## Setup
 
 ### Requirements
 
 - [Rust](https://rustup.rs/)
-- the 1.12.1 client data
-- a vmangos server to log in to
-- for the editor's server tiles: the vmangos map tools (see
-  [Editor server settings](#editor-server-settings))
+- a 1.12.1 client install, for its `Data\` archives
+- a running vmangos server and an account on it
 
-### Game data
+### Build
 
-The repository root works as a client install folder. Put the client data
-archives in `Data/`, or set `VALE_GAMEDATA` to another location. The logon
-server is read from `realmlist.wtf`, as in a 1.12.1 install.
+```powershell
+cargo build --release          # target\release\vale-client.exe, vale-ide.exe, vale.exe
+cargo build --profile dist     # the same with link-time optimisation, for distribution
+```
 
 ### Client
 
-Build the client and the editor in debug.
+Vale has no configuration file of its own. It reads and writes the files a
+1.12.1 install already has, in the same places and formats.
 
-```powershell
-cargo run -p vale-client                  # login screen
-cargo run -p vale-client -- <character>   # log straight in (needs VALE_PASSWORD)
-```
+1. Copy `vale-client.exe` into the 1.12.1 install folder, beside the game `.exe`.
+   Alternatively, run it from this repository and put the archives in `Data\`,
+   or set `VALE_GAMEDATA` to the `Data\` folder.
+2. The server is read from `realmlist.wtf` (`set realmlist <address>`).
+3. Run `vale-client.exe` and log in.
 
+Addons in `Interface\AddOns\` load, with their saved variables under `WTF\`.
 The keys are the game's defaults. F4 opens the debug window, and F12 saves a
 screenshot.
 
-### Editor
+### Vale IDE
 
-```powershell
-cargo run -p vale-ide                               # Azeroth, last project
-cargo run -p vale-ide -- Kalimdor --at 1600,-4400   # a map and a position
-cargo run -p vale-ide -- --project <name>           # open or create a project
-cargo run -p vale-ide -- --host 7878                # host a shared session
-cargo run -p vale-ide -- --join <address>           # join one
-```
+See [EDITOR.md](EDITOR.md) for more exhaustive information on how to use the editor.
 
-Projects are saved under `Edit/<name>/`. Ctrl+P playtests with the client.
-"Session…" on the top bar hosts or joins a shared session, and "Changes"
-submits changelists and shows the project's history. The full list of
-arguments is in [EDITOR.md](EDITOR.md#starting-the-editor).
+Steps 1 to 3 are enough to edit map files and DBC tables and to publish
+patches. Steps 4 and 5 connect the editor to the server.
 
-### Editor server settings
+1. Copy `vale-ide.exe` into the 1.12.1 install folder, beside the game `.exe`.
+   Alternatively, run it from this repository and put the archives in `Data\`,
+   or set `VALE_GAMEDATA` to the `Data\` folder.
+2. For playtesting (Ctrl+P), the server is read from `realmlist.wtf`
+   (`set realmlist <address>`), as for the client.
+3. Run `vale-ide.exe`. It opens Azeroth on the last project, or on a new one
+   named `default`. Projects are saved under `Edit\<project>\` in the install
+   folder.
 
-In the editor's Project menu, open "Settings…" and set:
+   ```powershell
+   vale-ide.exe                                 # Azeroth, last project
+   vale-ide.exe Kalimdor --at 1600,-4400        # a map and a position
+   vale-ide.exe --project <name>                # open or create a project
+   ```
 
-- "mangosd.conf": the vmangos folder, or its `mangosd.conf`.
-- "vmangos tools": the folder holding `mapextractor`, `vmapextractor`,
-  `VMapAssembler` and `MoveMapGenerator`, built in Release from the
-  `extractors` branch of
-  [adonikaner/core](https://github.com/adonikaner/core/tree/extractors).
+4. Point the editor at the vmangos server. In the Project menu, open
+   "Settings…" and set "mangosd.conf" to the vmangos folder or to its
+   `mangosd.conf`. "Test" checks the connection. The editor reads the world
+   database connection and the server's `DataDir` from that file. This enables
+   the server content workspaces (spawns, templates, quests, loot, gossip and
+   the other world database tables), "Apply on save", the copying of edited
+   DBC files to the server, and the navmesh overlay.
+5. Optional, to rebuild the server's map, vmap and mmap tiles for edited
+   terrain: build the vmangos map extractors in Release from the `extractors`
+   branch of [adonikaner/core](https://github.com/adonikaner/core/tree/extractors),
+   which can extract one map or tile at a time. In "Settings…", set "vmangos
+   tools" to their folder. "Regenerate Changed Tiles" in the Server panel then
+   rebuilds the tiles; restart the server afterwards.
 
-Both are kept per machine in `Edit\server.txt`.
+The settings in steps 4 and 5 are kept per machine in `Edit\server.txt`.
+`VALE_MANGOSD` or `VALE_WORLDDB` overrides "mangosd.conf", and
+`VALE_VMANGOS_TOOLS` overrides "vmangos tools".
 
-### Command-line tool and tests
+#### How the editor works
 
-Build the command-line tool with `--release`.
-
-```powershell
-cargo run --release                         # vale connect: is the server up?
-cargo run --release -- live <character>     # a live session at a prompt
-cargo test --workspace
-```
-
-### Scripted runs
-
-```powershell
-cargo run -p vale-client -- <character> --shot look.png --view 15,10,0
-cargo run -p vale-client -- <character> --shot look.png --without doodads,water
-cargo run -p vale-client -- --audit             # load the interface headless and report failures
-cargo run -p vale-client -- --audit --panels    # open every panel
-cargo run -p vale-client -- --audit --clicks    # press every button
-```
-
-| Flag | Effect |
-|---|---|
-| `--view distance,pitch,yaw` | Camera distance and angles, in degrees. |
-| `--without <layers>` | Hide the named world layers. |
-| `--hour hh:mm` | Set the world clock. |
+- **Projects.** The game's archives are never modified. A project keeps every
+  file it edits under `Edit\<project>\project\`, at the file's own path inside
+  the archives, and the editor and its playtests read those files in place of
+  the originals. Edits can be undone, and every edit is logged with its author
+  and time. Edits are grouped into changelists, and any changelist can be
+  reverted.
+- **Server changes.** With "Apply on save" on, saving writes the project's
+  world database rows to the server and sends `.reload` where the server
+  supports it. Before applying, the editor records the rows it replaces, so
+  "Restore" in the Server panel puts the database back. Edited DBC files the
+  server reads are copied into the configured server's `DataDir`, 
+  and regenerated map tiles are put there automatically. The server's original files 
+  are backed up, and the originals can be restored via 'Revert' in the Server panel (includes DBCs, database SQL edits that were auto-applied, map files, etc).
+- **Playtest.** Ctrl+P saves and logs in with the client inside the editor.
+  Ctrl+E shows the editor's panels over the game (some - ie. Spell editor), and Ctrl+S applies table
+  changes to the running game.
+- **Publish.** "Publish…" in the Project menu writes a patch to
+  `Edit\<project>\publish\<name>\` without applying any edits to the server. The
+  patch holds a client `Patch-<X>.MPQ`, the server's DBC files and map, vmap
+  and mmap tiles, an SQL migration for database changes, and a `README.txt` that
+  outlines where each file goes. "Write Migration" in the Server panel writes the
+  database changes as a vmangos migration.
+- **Shared sessions.** Several editors on a local network can work on one
+  project at once. Every editor needs the same build and the same `Data\`
+  archives. One editor hosts with "Session…" on the top bar, or with
+  `--host <port>` (default 7878), and the others join its address.
+  `vale-ide --depot` hosts a session with no window.
 
 ## Repository layout
 
 | Crate | Contents |
 |---|---|
-| `crates/protocol/` | The network client: logon, world session, object manager, movement, and one module per gameplay subject. |
-| `crates/assets/` | The data file parsers: archives, terrain, models, buildings, textures, data tables, the interface markup, and the game rules they encode. |
-| `crates/config/` | The install folder: `realmlist.wtf`, `WTF/Config.wtf`, `Data/`. |
+| `crates/protocol/` | Logon, world session, object manager, movement and gameplay packets. |
+| `crates/assets/` | The data file parsers and the game rules they encode. |
+| `crates/config/` | The install folder: `realmlist.wtf`, `WTF\Config.wtf`, `Data\`. |
 | `crates/api/` | The interface API the client implements, as data. |
-| `crates/cli/` | `vale`, the command-line tool. |
-| `crates/client/` | `vale-client`, the Bevy renderer: `render/`, `world/`, `game/`, `lua/`, `ui/`, `sound/`. |
-| `crates/edit/` | The editing model: lossless terrain files, edit operations, undo, projects. |
+| `crates/client/` | `vale-client`. |
+| `crates/edit/` | The editing model: terrain files, edit operations, undo, projects. |
 | `crates/mangos/` | The server's world database tables, and the SQL an edit produces. |
-| `crates/collab/` | Shared editing sessions between editors: the messages, the host's ordering of edits, check outs, a project's log of edits and changelists, and the TCP connection. |
-| `crates/editor/` | `vale-ide`, Vale IDE. |
+| `crates/collab/` | Shared editing sessions. |
+| `crates/editor/` | `vale-ide`. |
+| `crates/cli/` | `vale`. |
 
-Protocol constants and packet layouts follow the vmangos source, including the
-opcode and update-field enums. The archive container format is handled by an
-external crate named in `Cargo.toml`. Every other parser is written in this
-repository.
+`cargo test --workspace` runs the tests.
 
 ## Legal
 
