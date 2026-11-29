@@ -4,21 +4,21 @@
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange.svg)
 ![Protocol: 1.12.1 (5875)](https://img.shields.io/badge/protocol-1.12.1%20(5875)-lightgrey.svg)
 
-Vale is a game client and world editor for the 1.12.1 (build 5875) protocol,
-written from scratch in Rust. It connects to a [vmangos](https://github.com/vmangos/core)
-server, which does all gameplay simulation.
+Vale is a game client and world editor for 1.12.1 (build 5875), written from
+scratch in Rust. It connects to a [vmangos](https://github.com/vmangos/core)
+server.
 
-The repository contains source code only. To run Vale you need your own copy
-of the 1.12.1 client data. See [Legal](#legal).
+The repository contains source code only; you need your own 1.12.1 client
+data to run it. See [Legal](#legal).
 
 | Program | What it is |
 |---|---|
-| `vale-client` | The game client. A Bevy renderer for the world, units and spell effects, with the game's own interface XML and Lua running in embedded Lua 5.1, addons included. |
-| `vale-ide` | Vale IDE, the world editor. The client's renderer with a free camera and tools for terrain, textures, water, models and buildings, maps, DBC tables, imported assets and the server's world database. It playtests in place and publishes patches for the client and the server. Several editors can share one project over a local network. [EDITOR.md](EDITOR.md) is its manual. |
-| `vale` | A command-line tool that inspects the game data and talks to a server without opening a window. Run it with an unknown subcommand to list the subcommands. |
+| `vale-client` | The game client. Bevy renderer, with the game's own FrameXML and Lua running in embedded Lua 5.1. Addons are supported. |
+| `vale-ide` | Vale IDE, the world editor, built on the client's renderer. Terrain, textures, liquids, doodads and WMOs, maps, DBCs, asset import (PNG to BLP, glTF to M2) and the world database. In-editor playtesting, patch publishing for client and server, and multi-user editing over LAN. See [EDITOR.md](EDITOR.md) for a complete guide - currently only supports [vmangos](https://github.com/vmangos/core) for server features. |
+| `vale` | Command-line tool for inspecting game data and testing against a server. Run it with an unknown subcommand to list the subcommands. |
 
 Vale is under active development. About 280 of the 441 inbound opcodes are
-handled; the auction house, battlegrounds, the meeting stone, GM tickets,
+handled. The auction house, battlegrounds, the Meeting Stone, GM tickets,
 cinematics and macros are not implemented yet.
 
 ## Setup
@@ -26,43 +26,41 @@ cinematics and macros are not implemented yet.
 ### Requirements
 
 - [Rust](https://rustup.rs/)
-- a 1.12.1 client install, for its `Data\` archives
+- a 1.12.1 client, for its MPQs
 - a running vmangos server and an account on it
 
 ### Build
 
 ```powershell
 cargo build --release          # target\release\vale-client.exe, vale-ide.exe, vale.exe
-cargo build --profile dist     # the same with link-time optimisation, for distribution
+cargo build --profile dist     # the same with thin LTO, for distribution
 ```
 
 ### Client
 
-Vale has no configuration file of its own. It reads and writes the files a
-1.12.1 install already has, in the same places and formats.
+Vale has no config of its own. It uses the install's existing `realmlist.wtf`,
+`WTF\Config.wtf` and the rest of `WTF\`.
 
-1. Copy `vale-client.exe` into the 1.12.1 install folder, beside the game `.exe`.
-   Alternatively, run it from this repository and put the archives in `Data\`,
-   or set `VALE_GAMEDATA` to the `Data\` folder.
-2. The server is read from `realmlist.wtf` (`set realmlist <address>`).
+1. Copy `vale-client.exe` into the 1.12.1 install folder, beside the game
+   `.exe`. Or run it from this repository with the MPQs in `Data\`, or point
+   `VALE_GAMEDATA` at a `Data\` folder.
+2. Set your server in `realmlist.wtf` as usual.
 3. Run `vale-client.exe` and log in.
 
-Addons in `Interface\AddOns\` load, with their saved variables under `WTF\`.
-The keys are the game's defaults. F4 opens the debug window, and F12 saves a
-screenshot.
+Addons in `Interface\AddOns\` and their SavedVariables work as normal. Default
+key bindings; F4 opens the debug window and F12 takes a screenshot.
 
 ### Vale IDE
 
-See [EDITOR.md](EDITOR.md) for more exhaustive information on how to use the editor.
+See [EDITOR.md](EDITOR.md) for a complete guide.
 
-Steps 1 to 3 are enough to edit map files and DBC tables and to publish
-patches. Steps 4 and 5 connect the editor to the server.
+Steps 1 to 3 cover map and DBC editing and publishing. Steps 4 and 5 connect
+the editor to your server.
 
 1. Copy `vale-ide.exe` into the 1.12.1 install folder, beside the game `.exe`.
-   Alternatively, run it from this repository and put the archives in `Data\`,
-   or set `VALE_GAMEDATA` to the `Data\` folder.
-2. For playtesting (Ctrl+P), the server is read from `realmlist.wtf`
-   (`set realmlist <address>`), as for the client.
+   Or run it from this repository with the MPQs in `Data\`, or point
+   `VALE_GAMEDATA` at a `Data\` folder.
+2. Set your server in `realmlist.wtf` for playtesting (Ctrl+P).
 3. Run `vale-ide.exe`. It opens Azeroth on the last project, or on a new one
    named `default`. Projects are saved under `Edit\<project>\` in the install
    folder.
@@ -73,19 +71,17 @@ patches. Steps 4 and 5 connect the editor to the server.
    vale-ide.exe --project <name>                # open or create a project
    ```
 
-4. Point the editor at the vmangos server. In the Project menu, open
-   "Settings…" and set "mangosd.conf" to the vmangos folder or to its
-   `mangosd.conf`. "Test" checks the connection. The editor reads the world
-   database connection and the server's `DataDir` from that file. This enables
-   the server content workspaces (spawns, templates, quests, loot, gossip and
-   the other world database tables), "Apply on save", the copying of edited
-   DBC files to the server, and the navmesh overlay.
-5. Optional, to rebuild the server's map, vmap and mmap tiles for edited
-   terrain: build the vmangos map extractors in Release from the `extractors`
-   branch of [adonikaner/core](https://github.com/adonikaner/core/tree/extractors),
-   which can extract one map or tile at a time. In "Settings…", set "vmangos
-   tools" to their folder. "Regenerate Changed Tiles" in the Server panel then
-   rebuilds the tiles; restart the server afterwards.
+4. In Project > Settings…, set "mangosd.conf" to your vmangos folder (or the
+   conf itself) and press "Test". The editor takes the world DB connection and
+   the server's `DataDir` from it. This enables world DB editing (spawns,
+   templates, quests, loot, gossip and the rest), "Apply on save", DBC
+   deployment to the server, and the navmesh overlay.
+5. Optional, to rebuild the server's maps, vmaps and mmaps for edited terrain:
+   build the vmangos map extractors in Release from the `extractors` branch of
+   [adonikaner/core](https://github.com/adonikaner/core/tree/extractors), which
+   adds per-map and per-tile extraction. In Settings…, set "vmangos tools" to
+   their folder. "Regenerate Changed Tiles" in the Server panel then rebuilds
+   the changed tiles; restart the server afterwards.
 
 The settings in steps 4 and 5 are kept per machine in `Edit\server.txt`.
 `VALE_MANGOSD` or `VALE_WORLDDB` overrides "mangosd.conf", and
@@ -93,50 +89,46 @@ The settings in steps 4 and 5 are kept per machine in `Edit\server.txt`.
 
 #### How the editor works
 
-- **Projects.** The game's archives are never modified. A project keeps every
-  file it edits under `Edit\<project>\project\`, at the file's own path inside
-  the archives, and the editor and its playtests read those files in place of
-  the originals. Edits can be undone, and every edit is logged with its author
-  and time. Edits are grouped into changelists, and any changelist can be
-  reverted.
-- **Server changes.** With "Apply on save" on, saving writes the project's
-  world database rows to the server and sends `.reload` where the server
-  supports it. Before applying, the editor records the rows it replaces, so
-  "Restore" in the Server panel puts the database back. Edited DBC files the
-  server reads are copied into the configured server's `DataDir`, 
-  and regenerated map tiles are put there automatically. The server's original files 
-  are backed up, and the originals can be restored via 'Revert' in the Server panel (includes DBCs, database SQL edits that were auto-applied, map files, etc).
-- **Playtest.** Ctrl+P saves and logs in with the client inside the editor.
-  Ctrl+E shows the editor's panels over the game (some - ie. Spell editor), and Ctrl+S applies table
-  changes to the running game.
+- **Projects.** The game's MPQs are never modified. Edited files are stored
+  loose under `Edit\<project>\project\` at their MPQ paths, and override the
+  archives in the editor and in playtests. Full undo, an edit log with author
+  and timestamp, and changelists that can be reverted.
+- **Server changes.** With "Apply on save" on, saving applies the project's
+  world DB changes and sends `.reload` where supported. Edited DBCs the server
+  reads are copied into the configured server's `DataDir`, and regenerated map
+  tiles are put there automatically. The server's original files and rows are
+  backed up, and can be restored from the Server panel (includes DBCs,
+  auto-applied database edits, map files, etc).
+- **Playtest.** Ctrl+P saves and logs in to the server in-editor. Ctrl+E shows
+  the editor's panels over the game (some, e.g. the Spell editor), and Ctrl+S
+  applies table changes to the running game.
 - **Publish.** "Publish…" in the Project menu writes a patch to
-  `Edit\<project>\publish\<name>\` without applying any edits to the server. The
-  patch holds a client `Patch-<X>.MPQ`, the server's DBC files and map, vmap
-  and mmap tiles, an SQL migration for database changes, and a `README.txt` that
-  outlines where each file goes. "Write Migration" in the Server panel writes the
-  database changes as a vmangos migration.
-- **Shared sessions.** Several editors on a local network can work on one
-  project at once. Every editor needs the same build and the same `Data\`
-  archives. One editor hosts with "Session…" on the top bar, or with
+  `Edit\<project>\publish\<name>\` without applying any edits to the server.
+  The patch holds a client `Patch-<X>.MPQ`, the server's DBCs and map, vmap and
+  mmap tiles, an SQL migration for database changes, and a `README.txt` that
+  outlines where each file goes. "Write Migration" in the Server panel writes
+  the database changes as a vmangos migration on its own.
+- **Shared sessions.** Multi-user editing over LAN. Every editor needs the same
+  build and the same MPQs. One editor hosts with "Session…" on the top bar or
   `--host <port>` (default 7878), and the others join its address.
-  `vale-ide --depot` hosts a session with no window.
+  `vale-ide --depot` runs a headless host.
 
 ## Repository layout
 
 | Crate | Contents |
 |---|---|
 | `crates/protocol/` | Logon, world session, object manager, movement and gameplay packets. |
-| `crates/assets/` | The data file parsers and the game rules they encode. |
+| `crates/assets/` | File format parsers (ADT, WDT, M2, WMO, BLP, DBC, FrameXML) and the game rules they encode. |
 | `crates/config/` | The install folder: `realmlist.wtf`, `WTF\Config.wtf`, `Data\`. |
 | `crates/api/` | The interface API the client implements, as data. |
 | `crates/client/` | `vale-client`. |
-| `crates/edit/` | The editing model: terrain files, edit operations, undo, projects. |
-| `crates/mangos/` | The server's world database tables, and the SQL an edit produces. |
+| `crates/edit/` | The editing model: lossless ADT editing, edit operations, undo, projects. |
+| `crates/mangos/` | vmangos world database tables, and the SQL an edit produces. |
 | `crates/collab/` | Shared editing sessions. |
 | `crates/editor/` | `vale-ide`. |
 | `crates/cli/` | `vale`. |
 
-`cargo test --workspace` runs the tests.
+Run the tests with `cargo test --workspace`.
 
 ## Legal
 
